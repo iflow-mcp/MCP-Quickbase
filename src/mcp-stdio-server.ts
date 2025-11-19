@@ -37,47 +37,39 @@ async function main(): Promise<void> {
     
     if (!hasConfig) {
       logger.warn('Quickbase configuration not found in environment variables');
-      logger.info('Server will start but tools will not be functional until configuration is provided');
+      logger.info('Server will start with mock client - tools will be listed but not functional');
       logger.info('Required environment variables: QUICKBASE_REALM_HOST, QUICKBASE_USER_TOKEN');
     }
 
     let quickbaseClient: QuickbaseClient | null = null;
     let cacheService: CacheService | null = null;
 
-    if (hasConfig) {
-      // Initialize Quickbase client with configuration
-      const config: QuickbaseConfig = {
-        realmHost: process.env.QUICKBASE_REALM_HOST || '',
-        userToken: process.env.QUICKBASE_USER_TOKEN || '',
-        appId: process.env.QUICKBASE_APP_ID,
-        cacheEnabled: process.env.QUICKBASE_CACHE_ENABLED !== 'false',
-        cacheTtl: parseInt(process.env.QUICKBASE_CACHE_TTL || '3600', 10),
-        debug: process.env.DEBUG === 'true'
-      };
+    // Initialize Quickbase client with configuration or mock values
+    const config: QuickbaseConfig = {
+      realmHost: process.env.QUICKBASE_REALM_HOST || 'example.quickbase.com',
+      userToken: process.env.QUICKBASE_USER_TOKEN || 'mock-token',
+      appId: process.env.QUICKBASE_APP_ID,
+      cacheEnabled: process.env.QUICKBASE_CACHE_ENABLED !== 'false',
+      cacheTtl: parseInt(process.env.QUICKBASE_CACHE_TTL || '3600', 10),
+      debug: process.env.DEBUG === 'true'
+    };
 
-      // Validate realm host format if provided
-      if (config.realmHost && !config.realmHost.match(/^[a-zA-Z0-9-]+\.quickbase\.com$/)) {
-        logger.error('QUICKBASE_REALM_HOST must be in format: yourcompany.quickbase.com');
-        logger.warn('Continuing without Quickbase client initialization');
-      } else {
-        // Validate cache TTL
-        if (isNaN(config.cacheTtl!) || config.cacheTtl! <= 0) {
-          config.cacheTtl = 3600; // Default to 1 hour
-          logger.warn('Invalid QUICKBASE_CACHE_TTL, using default: 3600');
-        }
+    // Validate cache TTL
+    if (isNaN(config.cacheTtl!) || config.cacheTtl! <= 0) {
+      config.cacheTtl = 3600; // Default to 1 hour
+      logger.warn('Invalid QUICKBASE_CACHE_TTL, using default: 3600');
+    }
 
-        try {
-          quickbaseClient = new QuickbaseClient(config);
-          cacheService = new CacheService(config.cacheTtl!, config.cacheEnabled);
-          
-          // Initialize tools
-          initializeTools(quickbaseClient, cacheService);
-          logger.info('Quickbase client and tools initialized successfully');
-        } catch (error) {
-          logger.error('Failed to initialize Quickbase client', { error });
-          logger.warn('Server will continue without functional tools');
-        }
-      }
+    try {
+      quickbaseClient = new QuickbaseClient(config);
+      cacheService = new CacheService(config.cacheTtl!, config.cacheEnabled);
+
+      // Initialize tools (always initialize to show all available tools)
+      initializeTools(quickbaseClient, cacheService);
+      logger.info('Quickbase client and tools initialized successfully');
+    } catch (error) {
+      logger.error('Failed to initialize Quickbase client', { error });
+      logger.warn('Server will continue with limited functionality');
     }
 
     // Register a configuration check tool that's always available
